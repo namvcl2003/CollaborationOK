@@ -1,0 +1,309 @@
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.schemas.document import (
+    DocumentCreate, DocumentUpdate, DocumentResponse, DocumentWithDetails,
+    DocumentListResponse, DocumentVersionResponse, CommentCreate, CommentResponse,
+    DocumentCategoryResponse, DocumentStatusResponse
+)
+from app.services.document_service import DocumentService
+from app.services.file_service import FileService
+from app.api.deps import get_current_active_user
+from app.models.user import User
+from app.models.document import DocumentComment
+import json
+
+router = APIRouter()
+
+@router.post("/", response_model=DocumentWithDetails, status_code=status.HTTP_201_CREATED)
+async def create_document(
+    title: str = Form(...),
+    description: Optional[str] = Form(None),
+    category_id: int = Form(...),
+    priority: int = Form(2),
+    due_date: Optional[str] = Form(None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Create new document with file upload
+    Only assistants can create documents
+    """
+    if current_user.role.RoleLevel != 1:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only assistants can create documents"
+        )
+    
+    # Save file
+    file_path, file_name, file_size = await FileService.save_file(
+        file,
+        current_user.DepartmentId,
+        f"TEMP_{current_user.UserId}"
+    )
+    
+    # Parse due_date if provided
+    from datetime import datetime
+    parsed_due_date = None
+    if due_date:
+        try:
+            parsed_due_date = datetime.fromisoformat(due_date)
+        except:
+            pass
+    
+    # Create document data
+    document_data = DocumentCreate(
+        Title=title,
+        Description=description,
+        CategoryId=category_id,
+        Priority=priority,
+        DueDate=parsed_due_date
+    )
+    
+    # Create document
+    document = DocumentService.create_document(
+        db=db,
+        document_data=document_data,
+        file_name=file_name,
+        file_extension=file.filename.split(".")[-1],
+        file_path=file_path,
+        file_size=file_size,
+        user=current_user
+    )
+    
+    return document
+
+@router.get("/", response_model=DocumentListResponse)
+def get_documents(
+    status_filter: Optional[str] = None,
+    page: int = 1,
+    page_size: int = 20,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Get documents for current user
+    Filtered based on user role and permissions
+    """
+    documents, total = DocumentService.get_user_documents(
+        db=db,
+        user=current_user,
+        status_filter=status_filter,
+        page=page,
+        page_size=page_size
+    )
+    
+    total_pages = (total + page_size - 1) // page_size
+    
+    return DocumentListResponse(
+        items=documents,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages
+    )
+
+@router.get("/{document_id}", response_model=DocumentWithDetails)
+def get_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Get document details by ID
+    """
+    document = DocumentService.get_document_by_id(db, document_id)
+    
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found"
+        )
+    
+    # Check permissions
+    if (document.DepartmentId != current_user.DepartmentId and 
+        current_user.role.RoleLevel < 4):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to view this document"
+        )
+    
+    return document
+
+@router.put("/{document_id}", response_model=DocumentWithDetails)
+def update_document(
+    document_id: int,
+    document_data: DocumentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Update document details
+    """
+    document = DocumentService.update_document(
+        db=db,
+        document_id=document_id,
+        document_data=document_data,
+        user=current_user
+    )
+    
+    return document
+
+@router.post("/{document_id}/versions", response_model=DocumentVersionResponse)
+async def create_document_version(
+    document_id: int,
+    change_description: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Create new version of document
+    """
+    document = DocumentService.get_document_by_id(db, document_id)
+    
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found"
+        )
+    
+    # Check if user can edit
+    if document.CurrentHandlerUserId != current_user.UserId:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not the current handler of this document"
+        )
+    
+    # Save new file
+    file_path, file_name, file_size = await FileService.save_file(
+        file,
+        current_user.DepartmentId,
+        document.DocumentNumber
+    )
+    
+    # Create new version
+    version = DocumentService.create_new_version(
+        db=db,
+        document_id=document_id,
+        file_name=file_name,
+        file_path=file_path,
+        file_size=file_size,
+        change_description=change_description,
+        user=current_user
+    )
+    
+    return version
+
+@router.get("/{document_id}/versions", response_model=List[DocumentVersionResponse])
+def get_document_versions(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Get all versions of a document
+    """
+    versions = DocumentService.get_document_versions(db, document_id)
+    return versions
+
+@router.get("/{document_id}/download")
+def download_document(
+    document_id: int,
+    version_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Download document file
+    """
+    document = DocumentService.get_document_by_id(db, document_id)
+    
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found"
+        )
+    
+    # Check permissions
+    if (document.DepartmentId != current_user.DepartmentId and 
+        current_user.role.RoleLevel < 4):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to download this document"
+        )
+    
+    file_path = FileService.get_file_path(document.FilePath)
+    
+    return FileResponse(
+        path=file_path,
+        filename=document.FileName,
+        media_type='application/octet-stream'
+    )
+
+@router.post("/{document_id}/comments", response_model=CommentResponse)
+def add_comment(
+    document_id: int,
+    comment_data: CommentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Add comment to document
+    """
+    document = DocumentService.get_document_by_id(db, document_id)
+    
+    if not document:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found"
+        )
+    
+    comment = DocumentComment(
+        DocumentId=document_id,
+        UserId=current_user.UserId,
+        CommentText=comment_data.CommentText,
+        ParentCommentId=comment_data.ParentCommentId,
+        IsResolved=False,
+        CreatedAt=datetime.utcnow()
+    )
+    
+    db.add(comment)
+    db.commit()
+    db.refresh(comment)
+    
+    return comment
+
+@router.get("/{document_id}/comments", response_model=List[CommentResponse])
+def get_comments(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """
+    Get all comments for a document
+    """
+    comments = db.query(DocumentComment).filter(
+        DocumentComment.DocumentId == document_id
+    ).order_by(DocumentComment.CreatedAt.desc()).all()
+    
+    return comments
+
+@router.get("/categories/list", response_model=List[DocumentCategoryResponse])
+def get_categories(db: Session = Depends(get_db)):
+    """
+    Get all document categories
+    """
+    categories = DocumentService.get_categories(db)
+    return categories
+
+@router.get("/statuses/list", response_model=List[DocumentStatusResponse])
+def get_statuses(db: Session = Depends(get_db)):
+    """
+    Get all document statuses
+    """
+    statuses = DocumentService.get_statuses(db)
+    return statuses

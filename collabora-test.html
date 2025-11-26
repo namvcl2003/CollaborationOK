@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Collabora Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+        }
+        
+        #editor-container {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        #loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 20px;
+        }
+        
+        .error {
+            color: red;
+            padding: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Đang tải trình soạn thảo...</div>
+    <div id="editor-container" style="display: none;"></div>
+
+    <script>
+        // Configuration
+        const API_BASE_URL = 'http://localhost:8000/api/v1';
+        const DOCUMENT_ID = 4;
+        
+        // Get token (replace with your actual token or auth method)
+        const TOKEN = localStorage.getItem('token') || 'YOUR_TOKEN_HERE';
+
+        async function loadEditor() {
+            try {
+                // Fetch editor URL from API
+                const response = await fetch(
+                    `${API_BASE_URL}/collabora/${DOCUMENT_ID}/editor-url`,
+                    {
+                        headers: {
+                            'Authorization': `Bearer ${TOKEN}`
+                        }
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log('Editor URL:', data.editor_url);
+
+                // Create iframe
+                const iframe = document.createElement('iframe');
+                iframe.src = data.editor_url;
+                iframe.allowFullscreen = true;
+
+                // Show editor
+                document.getElementById('loading').style.display = 'none';
+                const container = document.getElementById('editor-container');
+                container.style.display = 'block';
+                container.appendChild(iframe);
+
+            } catch (error) {
+                console.error('Error loading editor:', error);
+                document.getElementById('loading').innerHTML = 
+                    `<div class="error">
+                        <h2>Lỗi khi tải trình soạn thảo</h2>
+                        <p>${error.message}</p>
+                        <p>Vui lòng kiểm tra console để biết thêm chi tiết</p>
+                    </div>`;
+            }
+        }
+
+        // Load editor when page loads
+        window.addEventListener('load', loadEditor);
+    </script>
+</body>
+</html>
