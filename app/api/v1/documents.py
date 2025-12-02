@@ -76,7 +76,7 @@ async def create_document(
     
     return document
 
-@router.get("/", response_model=DocumentListResponse)
+@router.get("/")
 def get_documents(
     status_filter: Optional[str] = None,
     page: int = 1,
@@ -95,18 +95,42 @@ def get_documents(
         page=page,
         page_size=page_size
     )
-    
-    total_pages = (total + page_size - 1) // page_size
-    
-    return DocumentListResponse(
-        items=documents,
-        total=total,
-        page=page,
-        page_size=page_size,
-        total_pages=total_pages
-    )
 
-@router.get("/{document_id}", response_model=DocumentWithDetails)
+    total_pages = (total + page_size - 1) // page_size
+
+    # Helper function to build user info
+    def build_user_info(user):
+        if not user:
+            return None
+        return {
+            "UserId": user.UserId,
+            "Username": user.Username,
+            "FullName": user.FullName,
+            "Email": user.Email,
+            "RoleId": user.RoleId,
+            "role": {"RoleName": user.role.RoleName} if user.role else None,
+            "DepartmentId": user.DepartmentId,
+            "department": {"DepartmentName": user.department.DepartmentName} if user.department else None
+        }
+
+    # Build response with user info for each document
+    from app.schemas.document import DocumentWithDetails
+    items_with_users = []
+    for doc in documents:
+        doc_dict = DocumentWithDetails.model_validate(doc).model_dump()
+        doc_dict["created_by"] = build_user_info(doc.creator)
+        doc_dict["current_handler"] = build_user_info(doc.current_handler)
+        items_with_users.append(doc_dict)
+
+    return {
+        "items": items_with_users,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages
+    }
+
+@router.get("/{document_id}")
 def get_document(
     document_id: int,
     db: Session = Depends(get_db),
@@ -114,24 +138,61 @@ def get_document(
 ):
     """
     Get document details by ID
+    Returns document with created_by and current_handler user info
     """
     document = DocumentService.get_document_by_id(db, document_id)
-    
+
     if not document:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Document not found"
         )
-    
+
     # Check permissions
-    if (document.DepartmentId != current_user.DepartmentId and 
+    if (document.DepartmentId != current_user.DepartmentId and
         current_user.role.RoleLevel < 4):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to view this document"
         )
-    
-    return document
+
+    # Manually construct response with user info
+    from app.schemas.document import DocumentWithDetails
+
+    # Build created_by user info
+    created_by = None
+    if document.creator:
+        created_by = {
+            "UserId": document.creator.UserId,
+            "Username": document.creator.Username,
+            "FullName": document.creator.FullName,
+            "Email": document.creator.Email,
+            "RoleId": document.creator.RoleId,
+            "role": {"RoleName": document.creator.role.RoleName} if document.creator.role else None,
+            "DepartmentId": document.creator.DepartmentId,
+            "department": {"DepartmentName": document.creator.department.DepartmentName} if document.creator.department else None
+        }
+
+    # Build current_handler user info
+    current_handler = None
+    if document.current_handler:
+        current_handler = {
+            "UserId": document.current_handler.UserId,
+            "Username": document.current_handler.Username,
+            "FullName": document.current_handler.FullName,
+            "Email": document.current_handler.Email,
+            "RoleId": document.current_handler.RoleId,
+            "role": {"RoleName": document.current_handler.role.RoleName} if document.current_handler.role else None,
+            "DepartmentId": document.current_handler.DepartmentId,
+            "department": {"DepartmentName": document.current_handler.department.DepartmentName} if document.current_handler.department else None
+        }
+
+    # Use Pydantic to serialize the document, then add user info
+    doc_dict = DocumentWithDetails.model_validate(document).model_dump()
+    doc_dict["created_by"] = created_by
+    doc_dict["current_handler"] = current_handler
+
+    return doc_dict
 
 @router.put("/{document_id}", response_model=DocumentWithDetails)
 def update_document(

@@ -61,6 +61,7 @@ class Document(Base):
     category = relationship("DocumentCategory", back_populates="documents")
     status = relationship("DocumentStatus", back_populates="documents")
     creator = relationship("User", back_populates="created_documents", foreign_keys=[CreatedByUserId])
+    current_handler = relationship("User", foreign_keys=[CurrentHandlerUserId])
     versions = relationship("DocumentVersion", back_populates="document")
     workflow_history = relationship("DocumentWorkflowHistory", back_populates="document")
     comments = relationship("DocumentComment", back_populates="document")
@@ -82,8 +83,9 @@ class DocumentVersion(Base):
     
     IsCurrentVersion = Column(Boolean, default=False, index=True)
     CreatedAt = Column(DateTime(timezone=True), server_default=func.getdate())
-    
+
     document = relationship("Document", back_populates="versions")
+    created_by = relationship("User", foreign_keys=[CreatedByUserId])
     
 class DocumentComment(Base):
     __tablename__ = "DocumentComments"

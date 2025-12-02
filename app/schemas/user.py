@@ -9,7 +9,7 @@ class RoleBase(BaseModel):
 
 class RoleResponse(RoleBase):
     RoleId: int
-    
+
     class Config:
         from_attributes = True
 
@@ -23,7 +23,7 @@ class DepartmentResponse(DepartmentBase):
     ManagerUserId: Optional[int] = None
     ViceManagerUserId: Optional[int] = None
     IsActive: bool
-    
+
     class Config:
         from_attributes = True
 
@@ -50,13 +50,35 @@ class UserResponse(UserBase):
     LastLoginAt: Optional[datetime] = None
     CreatedAt: datetime
     UpdatedAt: datetime
-    
+
     class Config:
         from_attributes = True
 
 class UserWithDetails(UserResponse):
     role: Optional[RoleResponse] = None
     department: Optional[DepartmentResponse] = None
-    
+
     class Config:
         from_attributes = True
+
+# ============================================================================
+# SCHEMAS MỚI CHO USER MANAGEMENT - Nhận từ frontend (snake_case)
+# ============================================================================
+
+class UserCreateRequest(BaseModel):
+    """Schema nhận từ frontend khi tạo user mới"""
+    username: str
+    password: str = Field(..., min_length=6)
+    email: str
+    full_name: str
+    role_id: int
+    department_id: Optional[int] = None
+
+class UserUpdateRequest(BaseModel):
+    """Schema nhận từ frontend khi update user"""
+    email: Optional[str] = None
+    full_name: Optional[str] = None
+    role_id: Optional[int] = None
+    department_id: Optional[int] = None
+    password: Optional[str] = None
+    is_active: Optional[bool] = None

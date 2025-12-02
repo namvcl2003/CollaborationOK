@@ -62,15 +62,15 @@ def refresh_token(
 
 @router.post("/logout")
 def logout(
-    refresh_token: str,
+    token_data: RefreshTokenRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
     """
     Logout and revoke refresh token
     """
-    AuthService.revoke_refresh_token(db, refresh_token)
-    
+    AuthService.revoke_refresh_token(db, token_data.refresh_token)
+
     return {"message": "Successfully logged out"}
 
 @router.get("/me", response_model=UserWithDetails)

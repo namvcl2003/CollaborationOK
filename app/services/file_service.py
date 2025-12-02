@@ -8,14 +8,37 @@ from app.config import settings
 
 class FileService:
     @staticmethod
+    def get_base_storage_path() -> Path:
+        """
+        Lấy đường dẫn gốc của thư mục storage.
+        Tự động chuyển đổi từ relative path sang absolute path.
+        Hoạt động trên cả Windows và macOS.
+        """
+        storage_path = Path(settings.FILE_STORAGE_PATH)
+
+        # Nếu là đường dẫn tương đối, chuyển thành absolute path
+        # dựa trên thư mục gốc của project (nơi chứa folder app/)
+        if not storage_path.is_absolute():
+            # Lấy thư mục gốc của project (parent của folder app/)
+            project_root = Path(__file__).parent.parent.parent
+            storage_path = project_root / storage_path
+
+        # Tạo thư mục nếu chưa tồn tại
+        storage_path.mkdir(parents=True, exist_ok=True)
+
+        return storage_path
+
+    @staticmethod
     def get_upload_path(department_id: int, document_number: str) -> str:
         """Generate upload path for document"""
         year = datetime.now().year
         month = datetime.now().strftime("%m")
-        
-        path = Path(settings.FILE_STORAGE_PATH) / str(year) / month / str(department_id)
+
+        # Sử dụng base storage path
+        base_path = FileService.get_base_storage_path()
+        path = base_path / str(year) / month / str(department_id)
         path.mkdir(parents=True, exist_ok=True)
-        
+
         return str(path)
     
     @staticmethod
@@ -48,20 +71,23 @@ class FileService:
         department_id: int,
         document_number: str
     ) -> tuple[str, str, int]:
-        """Save uploaded file and return path, filename, size"""
+        """
+        Lưu file và trả về relative path (để lưu vào DB), filename, size.
+        Relative path giúp ứng dụng hoạt động trên mọi máy và hệ điều hành.
+        """
         filename, file_ext = FileService.validate_file(file)
-        
+
         # Generate unique filename
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_filename = f"{document_number}_{timestamp}{file_ext}"
-        
-        # Get upload directory
+
+        # Get upload directory (absolute path)
         upload_dir = FileService.get_upload_path(department_id, document_number)
-        file_path = os.path.join(upload_dir, safe_filename)
-        
+        absolute_file_path = Path(upload_dir) / safe_filename
+
         # Save file
         try:
-            with open(file_path, "wb") as buffer:
+            with open(absolute_file_path, "wb") as buffer:
                 content = await file.read()
                 buffer.write(content)
                 file_size = len(content)
@@ -70,31 +96,74 @@ class FileService:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to save file: {str(e)}"
             )
-        
-        return file_path, safe_filename, file_size
+
+        # Tính relative path từ base storage path
+        # Ví dụ: "/path/to/storage/2025/12/1/file.docx" -> "2025/12/1/file.docx"
+        base_storage = FileService.get_base_storage_path()
+        try:
+            relative_path = absolute_file_path.relative_to(base_storage)
+            # Chuyển thành string với forward slash (hoạt động trên cả Windows và macOS)
+            relative_path_str = str(relative_path).replace('\\', '/')
+        except ValueError:
+            # Nếu không thể tính relative path, trả về absolute path
+            relative_path_str = str(absolute_file_path)
+
+        return relative_path_str, safe_filename, file_size
     
     @staticmethod
     def delete_file(file_path: str) -> bool:
-        """Delete file from storage"""
+        """
+        Xóa file từ storage.
+        Tự động xử lý cả relative và absolute path.
+        """
         try:
-            if os.path.exists(file_path):
-                os.remove(file_path)
+            # Sử dụng get_file_path để chuyển thành absolute path
+            try:
+                absolute_path = FileService.get_file_path(file_path)
+            except HTTPException:
+                # File không tồn tại
+                return False
+
+            if os.path.exists(absolute_path):
+                os.remove(absolute_path)
                 return True
         except Exception as e:
             print(f"Error deleting file: {str(e)}")
-        
+
         return False
     
     @staticmethod
     def get_file_path(file_path: str) -> str:
-        """Get absolute file path"""
-        if not os.path.isabs(file_path):
-            file_path = os.path.join(settings.FILE_STORAGE_PATH, file_path)
-        
-        if not os.path.exists(file_path):
+        """
+        Lấy đường dẫn tuyệt đối của file.
+        Xử lý cả đường dẫn tương đối và tuyệt đối.
+        """
+        path = Path(file_path)
+
+        # Nếu đã là absolute path, sử dụng trực tiếp
+        if path.is_absolute():
+            # Kiểm tra nếu file tồn tại
+            if path.exists():
+                return str(path)
+            # Nếu không tồn tại, có thể là path cũ từ Windows
+            # Thử chuyển thành relative path và tìm trong storage
+            # Ví dụ: "D:/DocumentStorage/2025/12/1/file.docx" -> "2025/12/1/file.docx"
+            parts = path.parts
+            if 'DocumentStorage' in parts:
+                idx = parts.index('DocumentStorage')
+                relative_parts = parts[idx + 1:]
+                if relative_parts:
+                    path = FileService.get_base_storage_path() / Path(*relative_parts)
+
+        # Nếu là relative path, join với base storage path
+        else:
+            path = FileService.get_base_storage_path() / path
+
+        # Kiểm tra file có tồn tại không
+        if not path.exists():
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="File not found"
+                detail=f"File not found: {file_path}"
             )
-        
-        return file_path
+
+        return str(path)

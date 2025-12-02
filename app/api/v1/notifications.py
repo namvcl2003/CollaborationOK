@@ -29,11 +29,23 @@ def get_notifications(
         page=page,
         page_size=page_size
     )
-    
+
     total_pages = (total + page_size - 1) // page_size
-    
+
+    # Build notification items with TypeName and TypeCode populated
+    items = []
+    for notif in notifications:
+        notif_dict = NotificationResponse.model_validate(notif).model_dump()
+        if notif.notification_type:
+            notif_dict["TypeName"] = notif.notification_type.TypeName
+            notif_dict["TypeCode"] = notif.notification_type.TypeCode
+        else:
+            notif_dict["TypeName"] = None
+            notif_dict["TypeCode"] = None
+        items.append(notif_dict)
+
     return NotificationListResponse(
-        items=notifications,
+        items=items,
         total=total,
         page=page,
         page_size=page_size,

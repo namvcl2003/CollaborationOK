@@ -132,38 +132,40 @@ def get_workflow_history(
         DocumentWorkflowHistory.DocumentId == document_id
     ).order_by(DocumentWorkflowHistory.ActionAt.desc()).all()
     
-    # Convert to response format with user names
+    # Convert to response format with user objects
     result = []
     for h in history:
         from_user = db.query(User).filter(User.UserId == h.FromUserId).first()
         to_user = db.query(User).filter(User.UserId == h.ToUserId).first() if h.ToUserId else None
-        
+
         from app.models.document import DocumentStatus
         prev_status = db.query(DocumentStatus).filter(
             DocumentStatus.StatusId == h.PreviousStatusId
         ).first() if h.PreviousStatusId else None
-        
+
         new_status = db.query(DocumentStatus).filter(
             DocumentStatus.StatusId == h.NewStatusId
         ).first()
-        
+
+        # Import the WorkflowUserResponse schema
+        from app.schemas.workflow import WorkflowUserResponse
+
         result.append(WorkflowHistoryResponse(
             HistoryId=h.HistoryId,
             DocumentId=h.DocumentId,
-            ActionName=h.action.ActionName,
-            ActionCode=h.action.ActionCode,
+            Action=h.action.ActionCode,  # Changed to match frontend expectation
             FromUserId=h.FromUserId,
-            FromUserName=from_user.FullName if from_user else None,
+            from_user=WorkflowUserResponse.from_orm(from_user) if from_user else None,
             ToUserId=h.ToUserId,
-            ToUserName=to_user.FullName if to_user else None,
+            to_user=WorkflowUserResponse.from_orm(to_user) if to_user else None,
             FromWorkflowLevel=h.FromWorkflowLevel,
             ToWorkflowLevel=h.ToWorkflowLevel,
             Comments=h.Comments,
             PreviousStatusName=prev_status.StatusName if prev_status else None,
             NewStatusName=new_status.StatusName if new_status else None,
-            ActionAt=h.ActionAt
+            CreatedAt=h.ActionAt  # Changed field name to match frontend
         ))
-    
+
     return result
 
 @router.get("/assignments/my", response_model=List[DocumentAssignmentResponse])

@@ -6,7 +6,6 @@ class NotificationResponse(BaseModel):
     NotificationId: int
     UserId: int
     NotificationTypeId: int
-    TypeName: Optional[str] = None
     DocumentId: Optional[int] = None
     CommentId: Optional[int] = None
     Title: str
@@ -15,7 +14,11 @@ class NotificationResponse(BaseModel):
     IsRead: bool
     ReadAt: Optional[datetime] = None
     CreatedAt: datetime
-    
+
+    # These will be populated manually from notification_type relationship
+    TypeName: Optional[str] = None
+    TypeCode: Optional[str] = None
+
     class Config:
         from_attributes = True
 

@@ -1,6 +1,6 @@
 from typing import List
 from datetime import datetime
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.models.notification import Notification, NotificationType
 from app.models.document import Document
 from app.models.user import User
@@ -118,17 +118,19 @@ class NotificationService:
         page_size: int = 20
     ) -> tuple[List[Notification], int]:
         """Get user notifications with pagination"""
-        query = db.query(Notification).filter(Notification.UserId == user_id)
-        
+        query = db.query(Notification).options(
+            joinedload(Notification.notification_type)
+        ).filter(Notification.UserId == user_id)
+
         if is_read is not None:
             query = query.filter(Notification.IsRead == is_read)
-        
+
         total = query.count()
-        
+
         notifications = query.order_by(
             Notification.CreatedAt.desc()
         ).offset((page - 1) * page_size).limit(page_size).all()
-        
+
         return notifications, total
     
     @staticmethod

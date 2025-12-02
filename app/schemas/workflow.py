@@ -18,22 +18,31 @@ class RequestRevisionRequest(BaseModel):
     SendBackToUserId: int
     Comments: str
 
+# User info for workflow history
+class WorkflowUserResponse(BaseModel):
+    UserId: int
+    Username: str
+    FullName: str
+    Email: str
+
+    class Config:
+        from_attributes = True
+
 class WorkflowHistoryResponse(BaseModel):
     HistoryId: int
     DocumentId: int
-    ActionName: str
-    ActionCode: str
+    Action: str  # Action code (SUBMIT, APPROVE, etc)
     FromUserId: int
-    FromUserName: Optional[str] = None
+    from_user: Optional[WorkflowUserResponse] = None
     ToUserId: Optional[int] = None
-    ToUserName: Optional[str] = None
+    to_user: Optional[WorkflowUserResponse] = None
     FromWorkflowLevel: int
     ToWorkflowLevel: Optional[int] = None
     Comments: Optional[str] = None
     PreviousStatusName: Optional[str] = None
     NewStatusName: str
-    ActionAt: datetime
-    
+    CreatedAt: datetime  # Changed from ActionAt to match frontend
+
     class Config:
         from_attributes = True
 

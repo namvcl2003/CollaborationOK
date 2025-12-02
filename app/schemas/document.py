@@ -1,13 +1,40 @@
 from pydantic import BaseModel, Field
-from typing import Optional, List
+from typing import Optional, List, Any
 from datetime import datetime
+
+# Simple role and department schemas
+class SimpleRoleResponse(BaseModel):
+    RoleName: str
+
+    class Config:
+        from_attributes = True
+
+class SimpleDepartmentResponse(BaseModel):
+    DepartmentName: str
+
+    class Config:
+        from_attributes = True
+
+# User response schema for document details
+class UserBasicResponse(BaseModel):
+    UserId: int
+    Username: str
+    FullName: str
+    Email: str
+    RoleId: int
+    role: Optional[SimpleRoleResponse] = None
+    DepartmentId: Optional[int] = None
+    department: Optional[SimpleDepartmentResponse] = None
+
+    class Config:
+        from_attributes = True
 
 class DocumentCategoryResponse(BaseModel):
     CategoryId: int
     CategoryName: str
     CategoryCode: str
     Description: Optional[str] = None
-    
+
     class Config:
         from_attributes = True
 
@@ -16,7 +43,7 @@ class DocumentStatusResponse(BaseModel):
     StatusName: str
     StatusCode: str
     Description: Optional[str] = None
-    
+
     class Config:
         from_attributes = True
 
@@ -42,10 +69,11 @@ class DocumentVersionResponse(BaseModel):
     FilePath: str
     FileSize: Optional[int] = None
     CreatedByUserId: int
+    created_by: Optional[UserBasicResponse] = None  # Thông tin người tạo version
     ChangeDescription: Optional[str] = None
     IsCurrentVersion: bool
     CreatedAt: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -79,6 +107,8 @@ class DocumentWithDetails(DocumentResponse):
     category: Optional[DocumentCategoryResponse] = None
     status: Optional[DocumentStatusResponse] = None
     current_version: Optional[DocumentVersionResponse] = None
+    created_by: Optional[UserBasicResponse] = None
+    current_handler: Optional[UserBasicResponse] = None
 
 class DocumentListResponse(BaseModel):
     items: List[DocumentWithDetails]

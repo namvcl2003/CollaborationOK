@@ -98,10 +98,14 @@ class DocumentService:
     @staticmethod
     def get_document_by_id(db: Session, document_id: int) -> Optional[Document]:
         """Get document by ID with relationships"""
+        from app.models.user import User
         return db.query(Document).options(
             joinedload(Document.category),
             joinedload(Document.status),
-            joinedload(Document.creator),
+            joinedload(Document.creator).joinedload(User.role),
+            joinedload(Document.creator).joinedload(User.department),
+            joinedload(Document.current_handler).joinedload(User.role),
+            joinedload(Document.current_handler).joinedload(User.department),
             joinedload(Document.versions)
         ).filter(Document.DocumentId == document_id).first()
     
@@ -114,10 +118,14 @@ class DocumentService:
         page_size: int = 20
     ) -> Tuple[List[Document], int]:
         """Get documents for user based on their role"""
+        from app.models.user import User as UserModel
         query = db.query(Document).options(
             joinedload(Document.category),
             joinedload(Document.status),
-            joinedload(Document.creator)
+            joinedload(Document.creator).joinedload(UserModel.role),
+            joinedload(Document.creator).joinedload(UserModel.department),
+            joinedload(Document.current_handler).joinedload(UserModel.role),
+            joinedload(Document.current_handler).joinedload(UserModel.department)
         ).filter(Document.DepartmentId == user.DepartmentId)
         
         # Filter based on user role
@@ -242,8 +250,10 @@ class DocumentService:
     
     @staticmethod
     def get_document_versions(db: Session, document_id: int) -> List[DocumentVersion]:
-        """Get all versions of a document"""
-        return db.query(DocumentVersion).filter(
+        """Get all versions of a document with creator info"""
+        return db.query(DocumentVersion).options(
+            joinedload(DocumentVersion.created_by)
+        ).filter(
             DocumentVersion.DocumentId == document_id
         ).order_by(DocumentVersion.VersionNumber.desc()).all()
     
