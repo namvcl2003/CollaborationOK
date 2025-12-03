@@ -1,9 +1,31 @@
 from typing import List
 from datetime import datetime
+from app.utils.datetime_utils import vietnam_now
 from sqlalchemy.orm import Session, joinedload
 from app.models.notification import Notification, NotificationType
 from app.models.document import Document
 from app.models.user import User
+from app.services.email_service import EmailService
+from app.config import settings
+import asyncio
+import threading
+import logging
+
+logger = logging.getLogger(__name__)
+
+def send_email_in_background(coro):
+    """Helper function to run async email function in background thread"""
+    def run_async():
+        try:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(coro)
+            loop.close()
+        except Exception as e:
+            logger.error(f"Error sending email in background: {str(e)}")
+
+    thread = threading.Thread(target=run_async, daemon=True)
+    thread.start()
 
 class NotificationService:
     @staticmethod
@@ -17,7 +39,7 @@ class NotificationService:
         notification_type = db.query(NotificationType).filter(
             NotificationType.TypeCode == "DOC_ASSIGNED"
         ).first()
-        
+
         notification = Notification(
             UserId=assigned_to.UserId,
             NotificationTypeId=notification_type.NotificationTypeId,
@@ -26,23 +48,42 @@ class NotificationService:
             Message=f"Bạn có văn bản mới cần xem xét: {document.Title}",
             Link=f"/documents/{document.DocumentId}",
             IsRead=False,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
-        
+
         db.add(notification)
         db.commit()
+
+        # Send email notification in background
+        if assigned_to.Email:
+            try:
+                document_link = f"{settings.CORS_ORIGINS[0]}/documents/{document.DocumentId}"
+                send_email_in_background(
+                    EmailService.send_document_assignment_email(
+                        to_email=assigned_to.Email,
+                        user_name=assigned_to.FullName,
+                        document_title=document.Title,
+                        document_number=document.DocumentNumber,
+                        assigned_by=assigned_by.FullName,
+                        document_link=document_link
+                    )
+                )
+                logger.info(f"Email notification queued for {assigned_to.Email}")
+            except Exception as e:
+                logger.error(f"Failed to queue email notification: {str(e)}")
     
     @staticmethod
     def create_approval_notification(
         db: Session,
         document: Document,
-        user: User
+        user: User,
+        approved_by: User = None
     ):
         """Create notification for document approval"""
         notification_type = db.query(NotificationType).filter(
             NotificationType.TypeCode == "DOC_APPROVED"
         ).first()
-        
+
         notification = Notification(
             UserId=user.UserId,
             NotificationTypeId=notification_type.NotificationTypeId,
@@ -51,24 +92,44 @@ class NotificationService:
             Message=f"Văn bản của bạn đã được phê duyệt: {document.Title}",
             Link=f"/documents/{document.DocumentId}",
             IsRead=False,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
-        
+
         db.add(notification)
         db.commit()
+
+        # Send email notification in background
+        if user.Email:
+            try:
+                document_link = f"{settings.CORS_ORIGINS[0]}/documents/{document.DocumentId}"
+                approved_by_name = approved_by.FullName if approved_by else "Quản lý"
+                send_email_in_background(
+                    EmailService.send_document_approved_email(
+                        to_email=user.Email,
+                        user_name=user.FullName,
+                        document_title=document.Title,
+                        document_number=document.DocumentNumber,
+                        approved_by=approved_by_name,
+                        document_link=document_link
+                    )
+                )
+                logger.info(f"Approval email queued for {user.Email}")
+            except Exception as e:
+                logger.error(f"Failed to queue approval email: {str(e)}")
     
     @staticmethod
     def create_rejection_notification(
         db: Session,
         document: Document,
         user: User,
-        reason: str
+        reason: str,
+        rejected_by: User = None
     ):
         """Create notification for document rejection"""
         notification_type = db.query(NotificationType).filter(
             NotificationType.TypeCode == "DOC_REJECTED"
         ).first()
-        
+
         notification = Notification(
             UserId=user.UserId,
             NotificationTypeId=notification_type.NotificationTypeId,
@@ -77,24 +138,45 @@ class NotificationService:
             Message=f"Văn bản của bạn bị từ chối: {document.Title}. Lý do: {reason}",
             Link=f"/documents/{document.DocumentId}",
             IsRead=False,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
-        
+
         db.add(notification)
         db.commit()
+
+        # Send email notification in background
+        if user.Email:
+            try:
+                document_link = f"{settings.CORS_ORIGINS[0]}/documents/{document.DocumentId}"
+                rejected_by_name = rejected_by.FullName if rejected_by else "Quản lý"
+                send_email_in_background(
+                    EmailService.send_document_rejected_email(
+                        to_email=user.Email,
+                        user_name=user.FullName,
+                        document_title=document.Title,
+                        document_number=document.DocumentNumber,
+                        rejected_by=rejected_by_name,
+                        reason=reason,
+                        document_link=document_link
+                    )
+                )
+                logger.info(f"Rejection email queued for {user.Email}")
+            except Exception as e:
+                logger.error(f"Failed to queue rejection email: {str(e)}")
     
     @staticmethod
     def create_revision_notification(
         db: Session,
         document: Document,
         user: User,
-        comments: str
+        comments: str,
+        requested_by: User = None
     ):
         """Create notification for revision request"""
         notification_type = db.query(NotificationType).filter(
             NotificationType.TypeCode == "DOC_REVISION_REQUESTED"
         ).first()
-        
+
         notification = Notification(
             UserId=user.UserId,
             NotificationTypeId=notification_type.NotificationTypeId,
@@ -103,12 +185,76 @@ class NotificationService:
             Message=f"Văn bản cần chỉnh sửa: {document.Title}. Ghi chú: {comments}",
             Link=f"/documents/{document.DocumentId}",
             IsRead=False,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
-        
+
         db.add(notification)
         db.commit()
+
+        # Send email notification in background
+        if user.Email:
+            try:
+                document_link = f"{settings.CORS_ORIGINS[0]}/documents/{document.DocumentId}"
+                requested_by_name = requested_by.FullName if requested_by else "Quản lý"
+                send_email_in_background(
+                    EmailService.send_document_revision_email(
+                        to_email=user.Email,
+                        user_name=user.FullName,
+                        document_title=document.Title,
+                        document_number=document.DocumentNumber,
+                        requested_by=requested_by_name,
+                        comments=comments,
+                        document_link=document_link
+                    )
+                )
+                logger.info(f"Revision email queued for {user.Email}")
+            except Exception as e:
+                logger.error(f"Failed to queue revision email: {str(e)}")
     
+    @staticmethod
+    def create_submission_notification(
+        db: Session,
+        document: Document,
+        submitted_to: User,
+        submitted_by: User
+    ):
+        """Create notification when subordinate submits document"""
+        notification_type = db.query(NotificationType).filter(
+            NotificationType.TypeCode == "DOC_ASSIGNED"
+        ).first()
+
+        notification = Notification(
+            UserId=submitted_to.UserId,
+            NotificationTypeId=notification_type.NotificationTypeId,
+            DocumentId=document.DocumentId,
+            Title="Văn bản mới được gửi đến",
+            Message=f"Bạn có văn bản mới từ cấp dưới: {document.Title}",
+            Link=f"/documents/{document.DocumentId}",
+            IsRead=False,
+            CreatedAt=vietnam_now()
+        )
+
+        db.add(notification)
+        db.commit()
+
+        # Send email notification in background
+        if submitted_to.Email:
+            try:
+                document_link = f"{settings.CORS_ORIGINS[0]}/documents/{document.DocumentId}"
+                send_email_in_background(
+                    EmailService.send_document_submitted_email(
+                        to_email=submitted_to.Email,
+                        user_name=submitted_to.FullName,
+                        document_title=document.Title,
+                        document_number=document.DocumentNumber,
+                        submitted_by=submitted_by.FullName,
+                        document_link=document_link
+                    )
+                )
+                logger.info(f"Submission email queued for {submitted_to.Email}")
+            except Exception as e:
+                logger.error(f"Failed to queue submission email: {str(e)}")
+
     @staticmethod
     def get_user_notifications(
         db: Session,
@@ -143,7 +289,7 @@ class NotificationService:
         
         if notification:
             notification.IsRead = True
-            notification.ReadAt = datetime.utcnow()
+            notification.ReadAt = vietnam_now()
             db.commit()
             return True
         
@@ -157,7 +303,7 @@ class NotificationService:
             Notification.IsRead == False
         ).update({
             "IsRead": True,
-            "ReadAt": datetime.utcnow()
+            "ReadAt": vietnam_now()
         })
         db.commit()
     

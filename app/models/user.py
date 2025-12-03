@@ -38,6 +38,7 @@ class User(Base):
     Email = Column(String(255), unique=True, nullable=False, index=True)
     PasswordHash = Column(String(255), nullable=False)
     FullName = Column(String(255), nullable=False)
+    ProfilePicture = Column(String(500), nullable=True)  # Đường dẫn đến ảnh đại diện
     RoleId = Column(Integer, ForeignKey("Roles.RoleId"), nullable=False)
     DepartmentId = Column(Integer, ForeignKey("Departments.DepartmentId"))
     IsActive = Column(Boolean, default=True, index=True)

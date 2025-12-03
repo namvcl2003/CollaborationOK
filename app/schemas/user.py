@@ -31,6 +31,7 @@ class UserBase(BaseModel):
     Username: str
     Email: EmailStr
     FullName: str
+    ProfilePicture: Optional[str] = None
     RoleId: int
     DepartmentId: Optional[int] = None
 
@@ -78,7 +79,14 @@ class UserUpdateRequest(BaseModel):
     """Schema nhận từ frontend khi update user"""
     email: Optional[str] = None
     full_name: Optional[str] = None
+    profile_picture: Optional[str] = None
     role_id: Optional[int] = None
     department_id: Optional[int] = None
     password: Optional[str] = None
     is_active: Optional[bool] = None
+
+class UserProfileUpdateRequest(BaseModel):
+    """Schema cho user tự cập nhật profile của mình"""
+    full_name: Optional[str] = None
+    email: Optional[str] = None
+    password: Optional[str] = None  # Mật khẩu mới (optional)

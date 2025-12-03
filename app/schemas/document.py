@@ -21,6 +21,7 @@ class UserBasicResponse(BaseModel):
     Username: str
     FullName: str
     Email: str
+    ProfilePicture: Optional[str] = None
     RoleId: int
     role: Optional[SimpleRoleResponse] = None
     DepartmentId: Optional[int] = None

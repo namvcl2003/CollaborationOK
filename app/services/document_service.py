@@ -1,5 +1,6 @@
 from typing import Optional, List, Tuple
 from datetime import datetime
+from app.utils.datetime_utils import vietnam_now
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, and_
 from fastapi import HTTPException, status
@@ -69,8 +70,8 @@ class DocumentService:
             DepartmentId=user.DepartmentId,
             Priority=document_data.Priority,
             DueDate=document_data.DueDate,
-            CreatedAt=datetime.utcnow(),
-            UpdatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now(),
+            UpdatedAt=vietnam_now()
         )
         
         db.add(document)
@@ -86,7 +87,7 @@ class DocumentService:
             CreatedByUserId=user.UserId,
             ChangeDescription="Phiên bản khởi tạo",
             IsCurrentVersion=True,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
         
         db.add(version)
@@ -184,7 +185,7 @@ class DocumentService:
         for field, value in update_data.items():
             setattr(document, field, value)
         
-        document.UpdatedAt = datetime.utcnow()
+        document.UpdatedAt = vietnam_now()
         db.commit()
         db.refresh(document)
         
@@ -232,7 +233,7 @@ class DocumentService:
             CreatedByUserId=user.UserId,
             ChangeDescription=change_description,
             IsCurrentVersion=True,
-            CreatedAt=datetime.utcnow()
+            CreatedAt=vietnam_now()
         )
         
         db.add(version)
@@ -241,7 +242,7 @@ class DocumentService:
         document.FileName = file_name
         document.FilePath = file_path
         document.FileSize = file_size
-        document.UpdatedAt = datetime.utcnow()
+        document.UpdatedAt = vietnam_now()
         
         db.commit()
         db.refresh(version)

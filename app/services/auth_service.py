@@ -1,4 +1,5 @@
 # from datetime import datetime, timedelta
+from app.utils.datetime_utils import vietnam_now
 # from typing import Optional, Tuple
 # from sqlalchemy.orm import Session
 # from fastapi import HTTPException, status
@@ -32,7 +33,7 @@
 #         db_refresh_token = RefreshToken(
 #             UserId=user.UserId,
 #             Token=refresh_token,
-#             ExpiresAt=datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+#             ExpiresAt=vietnam_now() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
 #             IsRevoked=False
 #         )
 #         db.add(db_refresh_token)
@@ -55,7 +56,7 @@
 #         db_token = db.query(RefreshToken).filter(
 #             RefreshToken.Token == refresh_token,
 #             RefreshToken.IsRevoked == False,
-#             RefreshToken.ExpiresAt > datetime.utcnow()
+#             RefreshToken.ExpiresAt > vietnam_now()
 #         ).first()
         
 #         if not db_token:
@@ -83,7 +84,7 @@
 #         db_token = db.query(RefreshToken).filter(RefreshToken.Token == refresh_token).first()
 #         if db_token:
 #             db_token.IsRevoked = True
-#             db_token.RevokedAt = datetime.utcnow()
+#             db_token.RevokedAt = vietnam_now()
 #             db.commit()
 #             return True
 #         return False
@@ -93,7 +94,7 @@
 #         """Update user's last login timestamp"""
 #         user = db.query(User).filter(User.UserId == user_id).first()
 #         if user:
-#             user.LastLoginAt = datetime.utcnow()
+#             user.LastLoginAt = vietnam_now()
 #             db.commit()
 
 
@@ -136,7 +137,7 @@ class AuthService:
         db_refresh_token = RefreshToken(
             UserId=user.UserId,
             Token=refresh_token,
-            ExpiresAt=datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+            ExpiresAt=vietnam_now() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
             IsRevoked=False
         )
         db.add(db_refresh_token)
@@ -168,7 +169,7 @@ class AuthService:
         db_token = db.query(RefreshToken).filter(
             RefreshToken.Token == refresh_token,
             RefreshToken.IsRevoked == False,
-            RefreshToken.ExpiresAt > datetime.utcnow()
+            RefreshToken.ExpiresAt > vietnam_now()
         ).first()
         
         if not db_token:
@@ -196,7 +197,7 @@ class AuthService:
         db_token = db.query(RefreshToken).filter(RefreshToken.Token == refresh_token).first()
         if db_token:
             db_token.IsRevoked = True
-            db_token.RevokedAt = datetime.utcnow()
+            db_token.RevokedAt = vietnam_now()
             db.commit()
             return True
         return False
@@ -206,5 +207,5 @@ class AuthService:
         """Update user's last login timestamp"""
         user = db.query(User).filter(User.UserId == user_id).first()
         if user:
-            user.LastLoginAt = datetime.utcnow()
+            user.LastLoginAt = vietnam_now()
             db.commit()

@@ -24,6 +24,7 @@ class WorkflowUserResponse(BaseModel):
     Username: str
     FullName: str
     Email: str
+    ProfilePicture: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -46,6 +47,26 @@ class WorkflowHistoryResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class DocumentStatusResponse(BaseModel):
+    StatusId: int
+    StatusName: str
+    StatusCode: str
+
+    class Config:
+        from_attributes = True
+
+class DocumentForAssignmentResponse(BaseModel):
+    DocumentId: int
+    Title: str
+    DocumentNumber: str
+    Description: Optional[str] = None
+    Priority: Optional[int] = None
+    CurrentHandlerUserId: Optional[int] = None
+    status: Optional[DocumentStatusResponse] = None
+
+    class Config:
+        from_attributes = True
+
 class DocumentAssignmentResponse(BaseModel):
     AssignmentId: int
     DocumentId: int
@@ -56,6 +77,8 @@ class DocumentAssignmentResponse(BaseModel):
     DueDate: Optional[datetime] = None
     AssignedAt: datetime
     CompletedAt: Optional[datetime] = None
-    
+    document: Optional[DocumentForAssignmentResponse] = None
+    assigned_by: Optional[WorkflowUserResponse] = None
+
     class Config:
         from_attributes = True

@@ -13,6 +13,7 @@ from app.services.file_service import FileService
 from app.api.deps import get_current_active_user
 from app.models.user import User
 from app.models.document import DocumentComment
+from app.utils.datetime_utils import vietnam_now
 import json
 
 router = APIRouter()
@@ -24,27 +25,52 @@ async def create_document(
     category_id: int = Form(...),
     priority: int = Form(2),
     due_date: Optional[str] = Form(None),
-    file: UploadFile = File(...),
+    create_new: bool = Form(False),  # True = tạo mới, False = upload
+    file: Optional[UploadFile] = File(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
     """
-    Create new document with file upload
+    Create new document with file upload or create new blank Word document
     Only assistants can create documents
+
+    Parameters:
+    - create_new: True to create a new blank Word document, False to upload existing file
+    - file: Required if create_new is False
     """
     if current_user.role.RoleLevel != 1:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only assistants can create documents"
         )
-    
-    # Save file
-    file_path, file_name, file_size = await FileService.save_file(
-        file,
-        current_user.DepartmentId,
-        f"TEMP_{current_user.UserId}"
-    )
-    
+
+    # Generate document number first (needed for file creation)
+    doc_number = DocumentService.generate_document_number(db)
+
+    # Handle file based on create_new flag
+    if create_new:
+        # Create new blank Word document
+        file_path, file_name, file_size = FileService.create_blank_word_document(
+            department_id=current_user.DepartmentId,
+            document_number=doc_number,
+            title=title
+        )
+        file_extension = ".docx"
+    else:
+        # Upload existing file
+        if not file:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File is required when not creating new document"
+            )
+
+        file_path, file_name, file_size = await FileService.save_file(
+            file,
+            current_user.DepartmentId,
+            doc_number
+        )
+        file_extension = "." + file.filename.split(".")[-1]
+
     # Parse due_date if provided
     from datetime import datetime
     parsed_due_date = None
@@ -53,7 +79,7 @@ async def create_document(
             parsed_due_date = datetime.fromisoformat(due_date)
         except:
             pass
-    
+
     # Create document data
     document_data = DocumentCreate(
         Title=title,
@@ -62,18 +88,18 @@ async def create_document(
         Priority=priority,
         DueDate=parsed_due_date
     )
-    
+
     # Create document
     document = DocumentService.create_document(
         db=db,
         document_data=document_data,
         file_name=file_name,
-        file_extension=file.filename.split(".")[-1],
+        file_extension=file_extension,
         file_path=file_path,
         file_size=file_size,
         user=current_user
     )
-    
+
     return document
 
 @router.get("/")
@@ -329,7 +355,7 @@ def add_comment(
         CommentText=comment_data.CommentText,
         ParentCommentId=comment_data.ParentCommentId,
         IsResolved=False,
-        CreatedAt=datetime.utcnow()
+        CreatedAt=vietnam_now()
     )
     
     db.add(comment)

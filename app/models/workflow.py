@@ -39,18 +39,23 @@ class DocumentWorkflowHistory(Base):
 
 class DocumentAssignment(Base):
     __tablename__ = "DocumentAssignments"
-    
+
     AssignmentId = Column(Integer, primary_key=True, index=True)
     DocumentId = Column(Integer, ForeignKey("Documents.DocumentId"), nullable=False, index=True)
     AssignedToUserId = Column(Integer, ForeignKey("Users.UserId"), nullable=False, index=True)
     AssignedByUserId = Column(Integer, ForeignKey("Users.UserId"), nullable=False)
     WorkflowLevel = Column(Integer, nullable=False)
-    
+
     IsActive = Column(Boolean, default=True, index=True)
     DueDate = Column(DateTime(timezone=True))
-    
+
     AssignedAt = Column(DateTime(timezone=True), server_default=func.getdate())
     CompletedAt = Column(DateTime(timezone=True))
+
+    # Relationships
+    document = relationship("Document", foreign_keys=[DocumentId])
+    assigned_to = relationship("User", foreign_keys=[AssignedToUserId])
+    assigned_by = relationship("User", foreign_keys=[AssignedByUserId])
 
 class CollaboraSession(Base):
     __tablename__ = "CollaboraSessions"

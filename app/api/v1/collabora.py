@@ -7,6 +7,7 @@
 # from app.api.deps import get_current_active_user
 # from app.models.user import User
 # from datetime import datetime
+from app.utils.datetime_utils import vietnam_now
 # import os
 
 # router = APIRouter()
@@ -156,7 +157,7 @@
 #         "SupportsGetLock": False,
         
 #         # Timestamps
-#         "LastModifiedTime": document.UpdatedAt.isoformat() if document.UpdatedAt else datetime.utcnow().isoformat(),
+#         "LastModifiedTime": document.UpdatedAt.isoformat() if document.UpdatedAt else vietnam_now().isoformat(),
         
 #         # Optional properties
 #         "IsAnonymousUser": False,
@@ -292,7 +293,7 @@
     
 #     # Update document metadata
 #     document.FileSize = len(file_contents)
-#     document.UpdatedAt = datetime.utcnow()
+#     document.UpdatedAt = vietnam_now()
 #     db.commit()
     
 #     # Update session activity
@@ -497,7 +498,7 @@ async def wopi_check_file_info(
         "UserCanNotWriteRelative": not can_edit,
         "SupportsUpdate": True,
         "SupportsLocks": True,
-        "LastModifiedTime": document.UpdatedAt.isoformat() if document.UpdatedAt else datetime.utcnow().isoformat()
+        "LastModifiedTime": document.UpdatedAt.isoformat() if document.UpdatedAt else vietnam_now().isoformat()
     }
 
 @router.get("/wopi/files/{file_id}/contents")
@@ -589,7 +590,7 @@ async def wopi_put_file(
     file_size = len(file_contents)
     
     # Lưu file mới với timestamp để tránh ghi đè
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    timestamp = vietnam_now().strftime("%Y%m%d_%H%M%S")
     
     # Tạo tên file mới cho version
     file_name_parts = os.path.splitext(document.FileName)
@@ -628,7 +629,7 @@ async def wopi_put_file(
         CreatedByUserId=user_id,
         ChangeDescription=f"Chỉnh sửa qua Collabora Online bởi {user.FullName}",
         IsCurrentVersion=True,
-        CreatedAt=datetime.utcnow()
+        CreatedAt=vietnam_now()
     )
     
     db.add(new_version)
@@ -637,7 +638,7 @@ async def wopi_put_file(
     document.FileName = new_file_name
     document.FilePath = new_file_path
     document.FileSize = file_size
-    document.UpdatedAt = datetime.utcnow()
+    document.UpdatedAt = vietnam_now()
     
     # Log vào workflow history
     from app.models.workflow import WorkflowAction, DocumentWorkflowHistory
@@ -658,7 +659,7 @@ async def wopi_put_file(
             Comments=f"Chỉnh sửa file qua Collabora Online - Version {next_version}",
             PreviousStatusId=document.StatusId,
             NewStatusId=document.StatusId,
-            ActionAt=datetime.utcnow()
+            ActionAt=vietnam_now()
         )
         db.add(workflow_history)
     
@@ -683,7 +684,7 @@ async def wopi_put_file(
             "status": "success",
             "version": next_version,
             "saved_by": user.FullName,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": vietnam_now().isoformat()
         },
         status_code=200
     )
@@ -840,7 +841,7 @@ def get_edit_sessions(
         if session.EndedAt:
             duration_seconds = (session.EndedAt - session.StartedAt).total_seconds()
         elif session.IsActive:
-            duration_seconds = (datetime.utcnow() - session.StartedAt).total_seconds()
+            duration_seconds = (vietnam_now() - session.StartedAt).total_seconds()
         
         session_info = {
             "session_id": session.SessionId,

@@ -1,5 +1,6 @@
 from typing import Optional
 from datetime import datetime
+from app.utils.datetime_utils import vietnam_now
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 from app.models.document import Document, DocumentStatus
@@ -74,8 +75,8 @@ class WorkflowService:
         document.StatusId = new_status.StatusId
         document.CurrentHandlerUserId = to_user_id
         document.CurrentWorkflowLevel = to_user.role.RoleLevel
-        document.SubmittedAt = datetime.utcnow()
-        document.UpdatedAt = datetime.utcnow()
+        document.SubmittedAt = vietnam_now()
+        document.UpdatedAt = vietnam_now()
         
         # Create workflow history
         history = DocumentWorkflowHistory(
@@ -88,7 +89,7 @@ class WorkflowService:
             Comments=comments,
             PreviousStatusId=old_status_id,
             NewStatusId=new_status.StatusId,
-            ActionAt=datetime.utcnow()
+            ActionAt=vietnam_now()
         )
         db.add(history)
         
@@ -96,7 +97,7 @@ class WorkflowService:
         db.query(DocumentAssignment).filter(
             DocumentAssignment.DocumentId == document_id,
             DocumentAssignment.IsActive == True
-        ).update({"IsActive": False, "CompletedAt": datetime.utcnow()})
+        ).update({"IsActive": False, "CompletedAt": vietnam_now()})
         
         # Create new assignment
         assignment = DocumentAssignment(
@@ -106,18 +107,18 @@ class WorkflowService:
             WorkflowLevel=to_user.role.RoleLevel,
             IsActive=True,
             DueDate=document.DueDate,
-            AssignedAt=datetime.utcnow()
+            AssignedAt=vietnam_now()
         )
         db.add(assignment)
         
         db.commit()
         db.refresh(document)
-        
-        # Send notification
-        NotificationService.create_assignment_notification(
-            db, document, to_user, from_user
+
+        # Send notification when document is submitted
+        NotificationService.create_submission_notification(
+            db, document, submitted_to=to_user, submitted_by=from_user
         )
-        
+
         return document
     
     @staticmethod
@@ -166,7 +167,7 @@ class WorkflowService:
             document.StatusId = in_review_status.StatusId
             document.CurrentHandlerUserId = next_level_user_id
             document.CurrentWorkflowLevel = next_user.role.RoleLevel
-            document.UpdatedAt = datetime.utcnow()
+            document.UpdatedAt = vietnam_now()
             
             # Create assignment
             assignment = DocumentAssignment(
@@ -176,7 +177,7 @@ class WorkflowService:
                 WorkflowLevel=next_user.role.RoleLevel,
                 IsActive=True,
                 DueDate=document.DueDate,
-                AssignedAt=datetime.utcnow()
+                AssignedAt=vietnam_now()
             )
             db.add(assignment)
             
@@ -191,9 +192,9 @@ class WorkflowService:
             ).first()
             
             document.StatusId = approved_status.StatusId
-            document.ApprovedAt = datetime.utcnow()
-            document.CompletedAt = datetime.utcnow()
-            document.UpdatedAt = datetime.utcnow()
+            document.ApprovedAt = vietnam_now()
+            document.CompletedAt = vietnam_now()
+            document.UpdatedAt = vietnam_now()
             
             # Notify creator
             creator = db.query(User).filter(User.UserId == document.CreatedByUserId).first()
@@ -210,7 +211,7 @@ class WorkflowService:
             Comments=comments,
             PreviousStatusId=old_status_id,
             NewStatusId=document.StatusId,
-            ActionAt=datetime.utcnow()
+            ActionAt=vietnam_now()
         )
         db.add(history)
         
@@ -218,7 +219,7 @@ class WorkflowService:
         db.query(DocumentAssignment).filter(
             DocumentAssignment.DocumentId == document_id,
             DocumentAssignment.IsActive == True
-        ).update({"IsActive": False, "CompletedAt": datetime.utcnow()})
+        ).update({"IsActive": False, "CompletedAt": vietnam_now()})
         
         db.commit()
         db.refresh(document)
@@ -257,9 +258,9 @@ class WorkflowService:
         
         old_status_id = document.StatusId
         document.StatusId = rejected_status.StatusId
-        document.RejectedAt = datetime.utcnow()
-        document.CompletedAt = datetime.utcnow()
-        document.UpdatedAt = datetime.utcnow()
+        document.RejectedAt = vietnam_now()
+        document.CompletedAt = vietnam_now()
+        document.UpdatedAt = vietnam_now()
         
         # Create workflow history
         history = DocumentWorkflowHistory(
@@ -270,7 +271,7 @@ class WorkflowService:
             Comments=comments,
             PreviousStatusId=old_status_id,
             NewStatusId=rejected_status.StatusId,
-            ActionAt=datetime.utcnow()
+            ActionAt=vietnam_now()
         )
         db.add(history)
         
@@ -278,7 +279,7 @@ class WorkflowService:
         db.query(DocumentAssignment).filter(
             DocumentAssignment.DocumentId == document_id,
             DocumentAssignment.IsActive == True
-        ).update({"IsActive": False, "CompletedAt": datetime.utcnow()})
+        ).update({"IsActive": False, "CompletedAt": vietnam_now()})
         
         db.commit()
         db.refresh(document)
@@ -331,7 +332,7 @@ class WorkflowService:
         document.StatusId = revision_status.StatusId
         document.CurrentHandlerUserId = send_back_to_user_id
         document.CurrentWorkflowLevel = target_user.role.RoleLevel
-        document.UpdatedAt = datetime.utcnow()
+        document.UpdatedAt = vietnam_now()
         
         # Create workflow history
         history = DocumentWorkflowHistory(
@@ -344,7 +345,7 @@ class WorkflowService:
             Comments=comments,
             PreviousStatusId=old_status_id,
             NewStatusId=revision_status.StatusId,
-            ActionAt=datetime.utcnow()
+            ActionAt=vietnam_now()
         )
         db.add(history)
         
@@ -352,7 +353,7 @@ class WorkflowService:
         db.query(DocumentAssignment).filter(
             DocumentAssignment.DocumentId == document_id,
             DocumentAssignment.IsActive == True
-        ).update({"IsActive": False, "CompletedAt": datetime.utcnow()})
+        ).update({"IsActive": False, "CompletedAt": vietnam_now()})
         
         # Create new assignment
         assignment = DocumentAssignment(
@@ -362,7 +363,7 @@ class WorkflowService:
             WorkflowLevel=target_user.role.RoleLevel,
             IsActive=True,
             DueDate=document.DueDate,
-            AssignedAt=datetime.utcnow()
+            AssignedAt=vietnam_now()
         )
         db.add(assignment)
         
@@ -370,6 +371,8 @@ class WorkflowService:
         db.refresh(document)
         
         # Notify target user
-        NotificationService.create_revision_notification(db, document, target_user, comments)
-        
+        NotificationService.create_revision_notification(
+            db, document, target_user, comments, requested_by=requester
+        )
+
         return document

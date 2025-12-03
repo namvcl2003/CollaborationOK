@@ -27,7 +27,19 @@ class Settings(BaseSettings):
     # API
     API_V1_STR: str = "/api/v1"
     PROJECT_NAME: str = "Document Collaboration System"
-    
+
+    # Email Configuration
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = ""
+    SMTP_FROM_NAME: str = "Document Collaboration System"
+    ENABLE_EMAIL_NOTIFICATIONS: bool = True
+
+    # Timezone
+    TIMEZONE: str = "Asia/Ho_Chi_Minh"  # Vietnam timezone (UTC+7)
+
     class Config:
         env_file = ".env"
         case_sensitive = True

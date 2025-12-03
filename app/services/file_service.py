@@ -5,6 +5,9 @@ from pathlib import Path
 from datetime import datetime
 from fastapi import UploadFile, HTTPException, status
 from app.config import settings
+from docx import Document
+from docx.shared import Pt
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 class FileService:
     @staticmethod
@@ -109,7 +112,58 @@ class FileService:
             relative_path_str = str(absolute_file_path)
 
         return relative_path_str, safe_filename, file_size
-    
+
+    @staticmethod
+    def create_blank_word_document(
+        department_id: int,
+        document_number: str,
+        title: str = "Văn bản mới"
+    ) -> tuple[str, str, int]:
+        """
+        Tạo file Word mới trống với tiêu đề.
+        Trả về (relative_path, filename, file_size)
+        """
+        # Generate unique filename
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        safe_filename = f"{document_number}_{timestamp}.docx"
+
+        # Get upload directory (absolute path)
+        upload_dir = FileService.get_upload_path(department_id, document_number)
+        absolute_file_path = Path(upload_dir) / safe_filename
+
+        try:
+            # Create blank document using python-docx
+            doc = Document()
+
+            # Add title
+            heading = doc.add_heading(title, level=1)
+            heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+            # Add a blank paragraph
+            doc.add_paragraph()
+
+            # Save document
+            doc.save(str(absolute_file_path))
+
+            # Get file size
+            file_size = os.path.getsize(absolute_file_path)
+
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to create Word document: {str(e)}"
+            )
+
+        # Calculate relative path from base storage path
+        base_storage = FileService.get_base_storage_path()
+        try:
+            relative_path = absolute_file_path.relative_to(base_storage)
+            relative_path_str = str(relative_path).replace('\\', '/')
+        except ValueError:
+            relative_path_str = str(absolute_file_path)
+
+        return relative_path_str, safe_filename, file_size
+
     @staticmethod
     def delete_file(file_path: str) -> bool:
         """

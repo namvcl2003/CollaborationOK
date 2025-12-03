@@ -174,11 +174,17 @@ def get_my_assignments(
     current_user: User = Depends(get_current_active_user)
 ):
     """
-    Get current user's active assignments
+    Get current user's active assignments with full document and user details
     """
-    assignments = db.query(DocumentAssignment).filter(
+    from sqlalchemy.orm import joinedload
+    from app.models.document import Document, DocumentStatus
+
+    assignments = db.query(DocumentAssignment).options(
+        joinedload(DocumentAssignment.document).joinedload(Document.status),
+        joinedload(DocumentAssignment.assigned_by)
+    ).filter(
         DocumentAssignment.AssignedToUserId == current_user.UserId,
         DocumentAssignment.IsActive == True
     ).order_by(DocumentAssignment.AssignedAt.desc()).all()
-    
+
     return assignments

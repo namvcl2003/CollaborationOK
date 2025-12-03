@@ -87,8 +87,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.api.v1 import auth, users, documents, workflow, collabora, notifications
+from app.services.scheduler_service import SchedulerService
+from app.services.file_service import FileService
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Create FastAPI app
 app = FastAPI(
@@ -97,6 +103,29 @@ app = FastAPI(
     description="Document Collaboration System API with 3-level workflow approval",
     openapi_url=f"{settings.API_V1_STR}/openapi.json"
 )
+
+# Startup event
+@app.on_event("startup")
+async def startup_event():
+    """Run on application startup"""
+    logger.info("Starting application...")
+    try:
+        # Start the scheduler for checking overdue documents
+        SchedulerService.start_scheduler()
+        logger.info("Scheduler started successfully")
+    except Exception as e:
+        logger.error(f"Failed to start scheduler: {str(e)}")
+
+# Shutdown event
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Run on application shutdown"""
+    logger.info("Shutting down application...")
+    try:
+        SchedulerService.shutdown_scheduler()
+        logger.info("Scheduler stopped successfully")
+    except Exception as e:
+        logger.error(f"Failed to stop scheduler: {str(e)}")
 
 # Configure CORS - CRITICAL FIX
 app.add_middleware(
@@ -157,6 +186,10 @@ app.include_router(
     prefix=f"{settings.API_V1_STR}/notifications",
     tags=["Notifications"]
 )
+
+# Mount static files for serving avatars and documents
+storage_path = FileService.get_base_storage_path()
+app.mount("/storage", StaticFiles(directory=str(storage_path)), name="storage")
 
 # Global exception handler
 @app.exception_handler(Exception)

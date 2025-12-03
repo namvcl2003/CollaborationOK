@@ -2,6 +2,7 @@
 # # import httpx
 # # from typing import Optional
 # # from datetime import datetime, timedelta
+from app.utils.datetime_utils import vietnam_now
 # # from sqlalchemy.orm import Session
 # # from app.models.workflow import CollaboraSession
 # # from app.models.document import Document
@@ -50,8 +51,8 @@
 # #             CollaboraAccessToken=wopi_token,
 # #             AccessMode=access_mode,
 # #             IsActive=True,
-# #             StartedAt=datetime.utcnow(),
-# #             LastActivityAt=datetime.utcnow()
+# #             StartedAt=vietnam_now(),
+# #             LastActivityAt=vietnam_now()
 # #         )
         
 # #         db.add(session)
@@ -124,7 +125,7 @@
         
 # #         if session:
 # #             session.IsActive = False
-# #             session.EndedAt = datetime.utcnow()
+# #             session.EndedAt = vietnam_now()
 # #             db.commit()
     
 # #     @staticmethod
@@ -135,7 +136,7 @@
 # #         ).first()
         
 # #         if session:
-# #             session.LastActivityAt = datetime.utcnow()
+# #             session.LastActivityAt = vietnam_now()
 # #             db.commit()
     
 # #     @staticmethod
@@ -202,8 +203,8 @@
 #             CollaboraAccessToken=wopi_token,
 #             AccessMode=access_mode,
 #             IsActive=True,
-#             StartedAt=datetime.utcnow(),
-#             LastActivityAt=datetime.utcnow()
+#             StartedAt=vietnam_now(),
+#             LastActivityAt=vietnam_now()
 #         )
         
 #         db.add(session)
@@ -259,7 +260,7 @@
         
 #         if session:
 #             session.IsActive = False
-#             session.EndedAt = datetime.utcnow()
+#             session.EndedAt = vietnam_now()
 #             db.commit()
     
 #     @staticmethod
@@ -270,7 +271,7 @@
 #         ).first()
         
 #         if session:
-#             session.LastActivityAt = datetime.utcnow()
+#             session.LastActivityAt = vietnam_now()
 #             db.commit()
     
 #     @staticmethod
@@ -339,8 +340,8 @@ class CollaboraService:
             CollaboraAccessToken=wopi_token,
             AccessMode=access_mode,
             IsActive=True,
-            StartedAt=datetime.utcnow(),
-            LastActivityAt=datetime.utcnow()
+            StartedAt=vietnam_now(),
+            LastActivityAt=vietnam_now()
         )
         
         db.add(session)
@@ -413,7 +414,7 @@ class CollaboraService:
         
         if session:
             session.IsActive = False
-            session.EndedAt = datetime.utcnow()
+            session.EndedAt = vietnam_now()
             db.commit()
     
     @staticmethod
@@ -424,7 +425,7 @@ class CollaboraService:
         ).first()
         
         if session:
-            session.LastActivityAt = datetime.utcnow()
+            session.LastActivityAt = vietnam_now()
             db.commit()
     
     @staticmethod
